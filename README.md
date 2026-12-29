@@ -347,3 +347,48 @@ These are historical agreements, not proof that a plan would save time.
 
 For offline tests install `httpx` alongside the backend dependencies and
 run `python -m unittest`.
+
+## What-if race simulation
+
+In Tyre Strategy, choose a driver and lap, then edit the remaining set
+changes in **What-if race simulation**. The editor starts with recorded
+changes. Add or remove stops, change laps and slick compounds, copy the
+Phase 4 plan or reset to the recorded plan. Moving the race lap or changing
+driver resets the editor. The gap chart has its own inspection slider.
+
+Example request to `POST /strategy/2024-11-03/simulate`
+
+```json
+{
+  "driver": 1,
+  "lap": 4,
+  "loss": 22,
+  "require_two": true,
+  "free_restarts": true,
+  "stops": [{"lap": 35, "compound": "INTERMEDIATE"}]
+}
+```
+
+A change at the end of lap 35 starts the new set on lap 36. Provide zero
+to twelve strictly increasing changes, starting no earlier than the end of
+the selected lap. Keep the recorded transitions between slicks and
+intermediates. Full wet periods are unsupported.
+
+The simulator scores the recorded and edited plans with the same tyre
+curves and five-lap correction. Matching stops retain the recorded tyre
+age. New ones assume fresh sets. The cumulative gap starts at zero on
+the selected lap. A negative final delta means the custom plan was faster
+in the simulation. A Phase 4 comparison is available for compatible
+full-distance runs and uses the same costs as the custom plan.
+
+By default, five or more drivers taking over five minutes on the same lap
+suggest a suspension. Changes immediately before that lap cost zero in all
+compared plans. This heuristic can be disabled. Phase 4 itself optimises
+with constant pit loss, so its plan can rank differently when rescored.
+
+The finish estimate adds the simulated delta to the driver's OpenF1 race
+duration and holds all other full-distance finishers fixed. Traffic,
+overtaking, penalties from hypothetical moves and field compression are
+not simulated. Missing results, retirements and lapped runs can still show
+time gaps through the end of the driver's recorded distance. The estimated
+position is a scenario comparison, not a predicted classification.

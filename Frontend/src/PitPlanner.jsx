@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Simulator from './Simulator'
 import { getPitPlan } from './api'
 
 function Plan({ date, driver, lap, loss, requireTwo }) {
@@ -77,5 +78,7 @@ export default function PitPlanner({ date, driver, lap, stints }) {
         the simulated window. The median difference was 12 laps. This measures agreement
         with team decisions, not time saved.</small>
     </details>
+    <Simulator key={[driver, lap].join('-')} date={date} driver={driver} lap={lap}
+      stints={stints} loss={loss} requireTwo={requireTwo} />
   </section>
 }

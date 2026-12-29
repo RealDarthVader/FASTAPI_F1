@@ -48,3 +48,15 @@ export async function getPitPlan(date, params, signal) {
   if (!res.ok) throw new Error('Pit prediction unavailable. Try again shortly.')
   return res.json()
 }
+
+export async function simulateRace(date, scenario, signal) {
+  const response = await fetch(`${API_BASE_URL}/strategy/${date}/simulate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(scenario),
+    signal,
+  })
+  const data = await response.json()
+  if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Check your stop laps and tyre choices.')
+  return data
+}

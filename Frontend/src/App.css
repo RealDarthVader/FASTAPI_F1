@@ -170,3 +170,17 @@ th {
 .pit-planner input { width: auto; margin: 0 .5rem 0 0; accent-color: #53baff; }
 .pit-loss input { flex: 1; min-width: 80px; }
 .pit-warning { color: #ffcb82; }
+.simulator { border-top: 1px solid #475569; margin-top: 1rem; padding-top: 1rem; }
+.sim-stop, .sim-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; padding: .5rem 0; }
+.sim-stop label { display: flex; align-items: center; gap: .6rem; }
+.sim-stop input { width: 4.2rem; padding: .5rem; background: #1e293b; color: white; border: 1px solid #64748b; border-radius: 6px; font: inherit; }
+.sim-stop select, .simulator .tab-btn { padding: .55rem .75rem; }
+.sim-actions .tab-btn { color: #7dd3fc; }
+.simulator .tab-btn:disabled { opacity: .5; cursor: default; }
+.sim-scores { display: grid; grid-template-columns: repeat(auto-fit,minmax(145px,1fr)); gap: .65rem; margin: 1rem 0; }
+.sim-scores div { background: #1e293b; padding: .75rem; border-radius: 6px; color: #b4c4d8; }
+.sim-scores strong { display: block; color: #f1f5f9; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.gap-chart { margin-top: 1rem; border: 1px solid #334155; padding: .9rem; border-radius: 6px; }
+.gap-chart svg { width: 100%; display: block; overflow: visible; margin: .6rem 0; }
+.gap-chart input { width: 100%; margin: 0; }
+.simulator [role=alert] { color: #ffcb82; }

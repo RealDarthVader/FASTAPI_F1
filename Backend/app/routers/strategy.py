@@ -7,6 +7,7 @@ from statistics import median
 import requests
 from fastapi import APIRouter, HTTPException, Query
 from app.pit import optimise
+from app.simulation import Scenario, simulate
 from app.degradation import forecasts, validation, WEATHER_MODEL
 from app.weather import conditions, distance as weather_distance
 
@@ -179,7 +180,7 @@ def strategy(race_date: date):
                     drivers = weather_replay(key)
                 except WeatherUnavailable:
                     drivers = analyze(*race_data(key))
-                return dict(circuit=race["circuit_short_name"], drivers=drivers,
+                return dict(circuit=race["circuit_short_name"], session_key=key, drivers=drivers,
                             validation=validation(), weather_validation=validation(WEATHER_MODEL))
     except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
         raise HTTPException(503, "OpenF1 timing is unavailable. Try again shortly.") from exc
@@ -195,3 +196,33 @@ def pit_strategy(race_date: date, driver: int = Query(gt=0), lap: int = Query(gt
         raise HTTPException(404, "Driver unavailable for this race.")
     finish = max(point["lap"] for d in field for point in d["replay"])
     return optimise(selected["replay"], lap, finish, loss, require_two)
+
+
+@lru_cache(maxsize=12)
+def finish_results(key):
+    return fetch("session_result", session_key=key)
+
+
+@router.post("/{race_date}/simulate")
+def simulate_strategy(race_date: date, scenario: Scenario):
+    race = strategy(race_date)
+    driver = next((d for d in race["drivers"] if d["number"] == scenario.driver), None)
+    if not driver:
+        raise HTTPException(404, "Driver unavailable for this race.")
+    finish = max(p["lap"] for d in race["drivers"] for p in d["replay"])
+    key = race["session_key"]
+    laps = race_data(key)[2]
+    # Very long laps across several cars signal a possible interruption.
+    long_laps = defaultdict(set)
+    for row in laps:
+        if (row.get("lap_duration") or 0) > 300 and row.get("lap_number"):
+            long_laps[row["lap_number"] - 1].add(row["driver_number"])
+    pauses = {n for n, cars in long_laps.items() if len(cars) >= 5}
+    try:
+        results = finish_results(key)
+    except (requests.RequestException, ValueError):
+        results = []
+    try:
+        return simulate(scenario, driver, finish, results, pauses)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc

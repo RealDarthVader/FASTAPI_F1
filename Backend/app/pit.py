@@ -35,6 +35,20 @@ def fresh_plan(laps, choices, required_change, stops):
     return best
 
 
+def current_cost(current, length):
+    compound = current["compound"]
+    age = current["age"] + 1
+    forecast = current.get("degradation")
+    # Only adjust the next five laps on the existing set. Do not compound
+    # a short-term forecast into an entire race of predicted pace loss.
+    correction = 0
+    if forecast:
+        correction = forecast["predicted"] - 5 * COSTS[compound]["slope"]
+
+    horizon = min(5, length)
+    return stint_cost(compound, age, length) + correction * horizon * (horizon + 1) / 10
+
+
 def optimise(replay, lap, finish, loss, require_two=True):
     current = next((point for point in replay if point["lap"] == lap), None)
     if current is None:
@@ -53,24 +67,14 @@ def optimise(replay, lap, finish, loss, require_two=True):
     required = compound if require_two and compound in SLICKS and used == {compound} else None
     age = current["age"] + 1
     forecast = current.get("degradation")
-    # Only adjust the next five laps on the existing set. Do not compound
-    # a short-term forecast into an entire race of predicted pace loss.
-    correction = 0
-    if forecast:
-        correction = forecast["predicted"] - 5 * COSTS[compound]["slope"]
-
-    def keep(length):
-        horizon = min(5, length)
-        return stint_cost(compound, age, length) + correction * horizon * (horizon + 1) / 10
-
     options = []
     if not required:
-        options.append((keep(remaining), remaining, ()))
+        options.append((current_cost(current, remaining), remaining, ()))
     for length in range(1, remaining):
         for stops in (1, 2):
             tail = fresh_plan(remaining - length, choices, required, stops - 1)
             if tail:
-                options.append((keep(length) + stops * loss + tail[0], length, tail[1]))
+                options.append((current_cost(current, length) + stops * loss + tail[0], length, tail[1]))
 
     options.sort(key=lambda plan: plan[0])
     best, first, fresh = options[0]
