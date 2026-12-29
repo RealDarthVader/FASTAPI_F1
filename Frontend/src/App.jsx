@@ -1,290 +1,142 @@
-import { useState, useEffect } from 'react';
-import './App.css';
-import Strategy from './Strategy';
-import Live from './Live';
-import { getSchedule, getDriverResults, getFavorites, addFavorite, deleteFavorite } from './api';
+import { useState, useEffect } from 'react'
+import { CalendarDays, Trophy, Star, Timer, ChartNoAxesCombined, ChevronDown, ArrowUpRight, Play, Flag } from 'lucide-react'
+import Strategy from './Strategy'
+import Replay from './Replay'
+import { getSchedule, getDriverResults, getFavorites, addFavorite, deleteFavorite } from './api'
+import './App.css'
+
+const sections = [
+  ['replay', 'Race replay', Timer], ['strategy', 'Strategy', ChartNoAxesCombined],
+  ['races', 'Calendar', CalendarDays], ['drivers', 'Results', Trophy], ['favorites', 'Favorites', Star],
+]
+const tabs = () => sections.find(([key]) => location.hash === '#' + key)?.[0] || 'replay'
+const dateOf = race => race?.EventDate.slice(0, 10)
+const day = date => new Date(date + 'T12:00:00').toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' })
+const today = new Date().toISOString().slice(0,10)
+const canReplay = r => dateOf(r) >= '2023-01-01' && dateOf(r) < today
+
+function Results({ year, race, favorites, toggle }) {
+  const [drivers, setDrivers] = useState(null)
+  const [error, setError] = useState(false)
+  useEffect(() => {
+    let active = true
+    getDriverResults(year, race.EventName).then(rows => { if (active) setDrivers(rows) })
+      .catch(() => { if (active) setError(true) })
+    return () => { active = false }
+  }, [year, race])
+  if (error) return <p className="notice">Results unavailable for this event. Try another round.</p>
+  if (!drivers) return <p className="notice">Loading classification…</p>
+  if (!drivers.length) return <p className="notice">No results recorded yet.</p>
+  return <div className="panel table-wrap">
+    <table><thead><tr>{['Pos','No.','Driver','Team','Points','Favorite'].map(t => <th key={t}>{t}</th>)}</tr></thead>
+      <tbody>{drivers.map(d => {
+        const saved = favorites.find(f => f.driver_name === d.BroadcastName)
+        return <tr key={d.DriverNumber}>
+          <td><b className={d.Position === 1 ? 'accent' : ''}>{d.Position ? 'P' + d.Position : '—'}</b></td>
+          <td className="mono">{d.DriverNumber}</td><td><b>{d.BroadcastName}</b></td><td>{d.TeamName}</td>
+          <td className="mono">{d.Points}</td>
+          <td><button className="icon" aria-label={'Favorite ' + d.BroadcastName} aria-pressed={!!saved}
+            onClick={() => toggle(saved,d)}><Star fill={saved ? 'currentColor' : 'none'}/></button></td>
+        </tr>
+      })}</tbody></table>
+  </div>
+}
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState(location.hash === '#live' ? 'live' : location.hash === '#strategy' ? 'strategy' : 'races');
-  const [selectedYear, setSelectedYear] = useState(2024);
-  const [schedule, setSchedule] = useState([]);
-  const [drivers, setDrivers] = useState([]);
-  const [favorites, setFavorites] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [selectedGp, setSelectedGp] = useState('Monaco');
+  const [tab, setTab] = useState(tabs)
+  const [year, setYear] = useState(2024)
+  const [calendar, setCalendar] = useState(null)
+  const [favorites, setFavorites] = useState([])
+  const [selected, setSelected] = useState('2024-11-03')
+  const [focus, setFocus] = useState({})
+  const [reload, setReload] = useState(0)
+  const [problem, setProblem] = useState('')
+  const schedule = calendar?.year === year ? calendar.rows : null
+  const timed = tab === 'replay' || tab === 'strategy'
+  const races = schedule?.filter(r => !timed || canReplay(r)) || []
+  const race = races.find(r => dateOf(r) === selected) || races[0]
+  const date = dateOf(race)
+  const session = focus.date === date ? focus : {}
+  const years = Array.from({ length: Number(today.slice(0,4)) - 1949 }, (_, i) => Number(today.slice(0,4)) - i)
 
-  const [raceDate, setRaceDate] = useState('2024-11-03');
-  const [scheduleError, setScheduleError] = useState(false);
-  const today = new Date().toISOString().slice(0, 10);
-  const eligible = schedule.filter(r => selectedYear >= 2023 && r.EventDate.slice(0, 10) < today);
-  const strategyDate = eligible.find(r => r.EventDate.startsWith(raceDate))?.EventDate.slice(0, 10)
-    || eligible[0]?.EventDate.slice(0, 10);
-  const currentYear = new Date().getFullYear();
   useEffect(() => {
-    const hash = ['live', 'strategy'].includes(activeTab) ? '#' + activeTab : '';
-    history.replaceState(history.state, '', location.pathname + location.search + hash);
-  }, [activeTab]);
-  const availableYears = Array.from(
-    { length: currentYear - 1950 + 1 },
-    (_, i) => currentYear - i
-  );
+    function onTab() { setTab(tabs()); window.scrollTo(0,0) }
+    window.addEventListener('hashchange', onTab)
+    return () => window.removeEventListener('hashchange', onTab)
+  }, [])
+  useEffect(() => {
+    let active = true
+    getSchedule(year).then(rows => { if (active) setCalendar({year,rows}) })
+      .catch(() => { if (active) setCalendar({year,rows:[],error:true}) })
+    return () => { active = false }
+  }, [year,reload])
+  useEffect(() => {
+    getFavorites().then(setFavorites).catch(() => setProblem('Favorites could not be loaded.'))
+  }, [])
 
- useEffect(() => {
-    let isMounted = true;
-
-    const loadData = async () => {
-      try {
-        setLoading(true);
-        const [schedData, favsData] = await Promise.all([
-          getSchedule(selectedYear),
-          getFavorites().catch(() => []),
-        ]);
-        if (isMounted) {
-          setSchedule(schedData || []);
-          setFavorites(favsData || []);
-        }
-      } catch (err) {
-        if (isMounted) setScheduleError(true);
-        console.error(err);
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    };
-
-   
-    loadData();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [selectedYear]);
-
-  const loadDriverResults = async (gp, year = selectedYear) => {
+  async function toggle(saved,d) {
     try {
-      setLoading(true);
-      setSelectedGp(gp);
-      const data = await getDriverResults(year, gp);
-      setDrivers(data || []);
-    } catch (err) {
-      console.error("Error fetching driver results:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleToggleFavorite = async (driver) => {
-    const isFav = favorites.find(
-      (f) => f.driver_code === driver.DriverNumber || f.driver_name === driver.BroadcastName
-    );
-    try {
-      if (isFav) {
-        await deleteFavorite(isFav.driver_code);
-        setFavorites(favorites.filter((f) => f.id !== isFav.id));
+      if (saved) {
+        await deleteFavorite(saved.driver_code)
+        setFavorites(list => list.filter(f => f.id !== saved.id))
       } else {
-        const saved = await addFavorite({
-          driver_code: driver.DriverNumber,
-          driver_name: driver.BroadcastName,
-          team_name: driver.TeamName,
-          user_notes: `Saved from ${selectedGp} GP (${selectedYear})`,
-        });
-        setFavorites([...favorites, saved]);
+        const result = await addFavorite({ driver_code:d.DriverNumber, driver_name:d.BroadcastName,
+          team_name:d.TeamName, user_notes:race.EventName + ' · ' + year })
+        setFavorites(list => [...list,result])
       }
-    } catch (err) {
-      alert(err.message);
-    }
-  };
+    } catch { setProblem('Could not update favorites. Check for a saved driver with the same number.') }
+  }
 
-  return (
-    <div className="dashboard-container">
-      <header className="header">
-        <div>
-          <h1>🏎️ FastF1 Live Dashboard</h1>
-          <span className="badge">FastAPI + React</span>
-        </div>
-
-        {/* Season Selector Dropdown */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
-          <label style={{ fontWeight: 600, color: 'var(--text-muted)' }}>Season:</label>
-          <select
-            value={selectedYear}
-            onChange={(e) => {
-              setSchedule([]);
-              setScheduleError(false);
-              setDrivers([]);
-              setSelectedYear(Number(e.target.value));
-              if (activeTab === 'drivers') setActiveTab('races');
-            }}
-            style={{
-              backgroundColor: 'var(--card-bg)',
-              color: 'var(--text-main)',
-              border: '1px solid var(--border-color)',
-              padding: '0.5rem 1rem',
-              borderRadius: '6px',
-              fontSize: '1rem',
-              cursor: 'pointer',
-            }}
-          >
-            {availableYears.map((yr) => (
-              <option key={yr} value={yr}>
-                {yr} Season
-              </option>
-            ))}
-          </select>
-        </div>
-      </header>
-
-      <div className="tabs">
-        <button
-          className={`tab-btn ${activeTab === 'races' ? 'active' : ''}`}
-          onClick={() => setActiveTab('races')}
-        >
-          {selectedYear} Race Calendar
-        </button>
-        <button
-          className={`tab-btn ${activeTab === 'drivers' ? 'active' : ''}`}
-          onClick={() => setActiveTab('drivers')}
-        >
-          Race Results ({selectedGp})
-        </button>
-        <button className={`tab-btn ${activeTab === 'live' ? 'active' : ''}`}
-          onClick={() => setActiveTab('live')}>Live Strategy</button>
-        <button className={`tab-btn ${activeTab === 'strategy' ? 'active' : ''}`}
-          onClick={() => setActiveTab('strategy')}>Tyre Strategy</button>
-        <button
-          className={`tab-btn ${activeTab === 'favorites' ? 'active' : ''}`}
-          onClick={() => setActiveTab('favorites')}
-        >
-          Saved Favorites ({favorites.length})
-        </button>
-      </div>
-
-      {loading && <p>Loading data from FastAPI backend...</p>}
-
-      {scheduleError && <p role="alert">Calendar unavailable. Refresh to try again.</p>}
-      {activeTab === 'live' && <Live races={eligible} date={strategyDate} setDate={setRaceDate} />}
-      {activeTab === 'strategy' && strategyDate && (
-        <div className="strategy-view">
-          <select aria-label="Grand Prix" value={strategyDate} onChange={e => setRaceDate(e.target.value)}>
-            {eligible.map(r => <option key={r.RoundNumber} value={r.EventDate.slice(0, 10)}>
-              R{r.RoundNumber} · {r.EventName}{r.Country === 'Brazil' ? ' (Interlagos)' : ''}
-            </option>)}
-          </select>
-          <Strategy key={strategyDate} date={strategyDate} />
-        </div>
-      )}
-      {activeTab === 'strategy' && !strategyDate && !loading && !scheduleError &&
-        <p>Choose a season with completed races from 2023 onwards.</p>}
-
-      {activeTab === 'races' && (
-        <div className="grid-cards">
-          {schedule.map((race) => (
-            <div key={race.RoundNumber} className="card">
-              <span className="badge">Round {race.RoundNumber}</span>
-              <h3>{race.EventName}</h3>
-              <p style={{ color: 'var(--text-muted)' }}>
-                📍 {race.Location}, {race.Country}
-              </p>
-              <p style={{ fontSize: '0.9rem' }}>
-                📅 {race.EventDate.split(' ')[0]}
-              </p>
-              <button
-                className="btn-fav"
-                onClick={() => {
-                  loadDriverResults(race.Location, selectedYear);
-                  setActiveTab('drivers');
-                }}
-              >
-                View Results
-              </button>
-              {eligible.includes(race) && <button className="tab-btn strategy-link" onClick={() => {
-                setRaceDate(race.EventDate.slice(0, 10));
-                setActiveTab('strategy');
-                window.scrollTo(0, 0);
-              }}>Tyre Strategy</button>}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {activeTab === 'drivers' && (
-        <div className="table-container">
-          <table>
-            <thead>
-              <tr>
-                <th>Pos</th>
-                <th>No.</th>
-                <th>Driver</th>
-                <th>Team</th>
-                <th>Points</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {drivers.length === 0 ? (
-                <tr>
-                  <td colSpan="6" style={{ textAlign: 'center' }}>
-                    No results loaded yet. Select a race from the calendar!
-                  </td>
-                </tr>
-              ) : (
-                drivers.map((d) => (
-                  <tr key={d.DriverNumber}>
-                    <td>
-                      <strong>P{d.Position || 'DNF'}</strong>
-                    </td>
-                    <td>{d.DriverNumber}</td>
-                    <td>{d.BroadcastName}</td>
-                    <td>{d.TeamName}</td>
-                    <td>{d.Points}</td>
-                    <td>
-                      <button
-                        className="btn-fav"
-                        onClick={() => handleToggleFavorite(d)}
-                      >
-                        {favorites.some((f) => f.driver_code === d.DriverNumber)
-                          ? '★ Favorited'
-                          : '☆ Save'}
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {activeTab === 'favorites' && (
-        <div className="grid-cards">
-          {favorites.length === 0 ? (
-            <p>No favorites added yet. Go to Results and star a driver!</p>
-          ) : (
-            favorites.map((fav) => (
-              <div key={fav.id} className="card">
-                <h3>
-                  {fav.driver_name} (#{fav.driver_code})
-                </h3>
-                <p style={{ color: 'var(--text-muted)' }}>🏎️ {fav.team_name}</p>
-                <p style={{ fontSize: '0.85rem' }}>
-                  📝 {fav.user_notes || 'No notes'}
-                </p>
-                <button
-                  className="btn-fav"
-                  style={{ borderColor: '#ef4444', color: '#ef4444' }}
-                  onClick={async () => {
-                    await deleteFavorite(fav.driver_code);
-                    setFavorites(favorites.filter((f) => f.id !== fav.id));
-                  }}
-                >
-                  Remove
-                </button>
-              </div>
-            ))
-          )}
-        </div>
-      )}
+  function open(r, target) {
+    setSelected(dateOf(r))
+    setFocus({})
+    location.assign('#' + target)
+  }
+  const banner = race && <div className="event">
+    <div className="eyebrow"><Flag size={13}/> Round {String(race.RoundNumber).padStart(2,'0')} <i/> {day(date)}</div>
+    <div className="event-select">
+      <h1>{race.EventName}</h1><ChevronDown/>
+      <select aria-label="Grand Prix" value={date} onChange={e => { setSelected(e.target.value); setFocus({}) }}>
+        {races.map(r => <option key={r.RoundNumber} value={dateOf(r)}>R{r.RoundNumber} · {r.EventName}</option>)}
+      </select>
     </div>
-  );
+  </div>
+
+  return <>
+    <header className="mast"><div className="shell">
+      <a className="brand" href="#replay"><img src="/apex.svg" alt=""/>APEX</a>
+      <nav>{sections.map(([key,title,Icon]) => <a key={key} aria-current={tab===key ? 'page' : undefined} href={'#'+key}><Icon/>{title}</a>)}</nav>
+      <label className="season"><CalendarDays/><select aria-label="Season" value={year} onChange={e => {
+        setYear(+e.target.value); setFocus({}); setSelected('')
+      }}>{years.map(yr => <option key={yr}>{yr}</option>)}</select><ChevronDown/></label>
+    </div></header>
+    <main className="shell">
+      {problem && <button className="notice" onClick={() => setProblem('')}>{problem} ×</button>}
+      {tab === 'favorites' ? <>
+        <div className="page-title"><span className="eyebrow">Driver collection</span><h1>Favorites</h1></div>
+        {!favorites.length && <div className="notice">Star drivers in <a href="#drivers">race results</a> to save them here.</div>}
+        <div className="cards">{favorites.map(f => <article key={f.id} className="panel round">
+          <div className="row"><b className="accent mono">#{f.driver_code}</b>
+            <button className="icon accent" aria-label={'Remove '+f.driver_name} onClick={() => toggle(f)}><Star fill="currentColor"/></button></div>
+          <h2>{f.driver_name}</h2><p>{f.team_name}</p><small>{f.user_notes}</small>
+        </article>)}</div>
+      </> : !schedule ? <div className="notice">Loading {year} season…</div>
+        : calendar.error ? <button className="notice" onClick={() => {setCalendar(null);setReload(n => n+1)}}>Calendar unavailable · Retry</button>
+        : tab === 'races' ? <>
+          <div className="page-title"><span className="eyebrow">{schedule.length} rounds</span><h1>{year} race calendar</h1></div>
+          <div className="cards">{schedule.map(r => <article key={r.RoundNumber} className="panel round">
+            <div className="row"><span className="eyebrow">R{String(r.RoundNumber).padStart(2,'0')}</span><small>{day(dateOf(r))}</small></div>
+            <h2>{r.EventName}</h2><p>{r.Location} · {r.Country}</p>
+            <div className="actions">{canReplay(r) && <button className="primary" onClick={() => open(r,'replay')}><Play/> Replay</button>}
+              <button onClick={() => open(r,'drivers')}>Results <ArrowUpRight/></button>
+              {canReplay(r) && <button onClick={() => open(r,'strategy')}>Strategy</button>}</div>
+          </article>)}</div>
+        </> : !race ? <div className="notice">Choose a season with completed races from 2023 onwards or browse the <a href="#races">calendar</a>.</div>
+          : tab === 'replay' ? <Replay key={date} date={date} banner={banner} focus={session} analyse={(driver,lap) => {
+            setFocus({date,driver,lap}); location.assign('#strategy')
+          }}/> : <><div className="page-title">{banner}</div>
+            {tab === 'drivers' ? <Results key={date} year={year} race={race} favorites={favorites} toggle={toggle}/>
+              : <Strategy key={date} date={date} focus={session}/>}</>}
+    </main>
+  </>
 }

@@ -66,12 +66,12 @@ function Degradation({ replay, index, setIndex, training, metrics }) {
   )
 }
 
-function Replay({ data, training, date }) {
-  const [number, setNumber] = useState(data.drivers[0].number)
-  const [index, setIndex] = useState(0)
+function Analysis({ data, training, date, focus }) {
+  const [number, setNumber] = useState(data.drivers.find(d => d.number === focus.driver)?.number ?? data.drivers[0].number)
   const driver = data.drivers.find(d => d.number === number)
   const alternative = data.drivers.find(d => d.number === driver.alternative)
   const { replay, stints } = driver
+  const [index, setIndex] = useState(() => Math.max(0, replay.findIndex(r => r.lap === focus.lap)))
   const { lap, estimates, age, compound, weather, degradation } = replay[index]
   const last = replay.at(-1).lap
 
@@ -111,7 +111,9 @@ function Replay({ data, training, date }) {
       <input type="range" aria-label="Race lap" value={index} min="0" max={replay.length - 1}
         onChange={e => setIndex(Number(e.target.value))} />
       <Conditions weather={weather} />
+      <div className="strategy-layout">
       <PitPlanner date={date} driver={number} lap={lap} stints={stints} />
+      <div className="insights">
       <Degradation replay={replay} index={index} setIndex={setIndex} training={training}
         metrics={(degradation?.weather_aware ? data.weather_validation : data.validation)?.[compound]} />
       <h3>Estimated pace at the same tyre age</h3>
@@ -126,11 +128,12 @@ function Replay({ data, training, date }) {
       <small>{weather && 'Only laps with matching rainfall are compared. Similar track temperature, humidity and recent rain get more weight. '}
         Lower is faster. The nearest-neighbour model uses OpenF1 laps before and after this point,
         favouring this driver. Traffic, weather and safety cars can skew estimates. Pit loss is excluded.</small>
+      </div></div>
     </section>
   )
 }
 
-export default function Strategy({ date }) {
+export default function Strategy({ date, focus }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
@@ -146,5 +149,5 @@ export default function Strategy({ date }) {
     setError('')
     setRetry(retry + 1)
   }}>Retry</button></p>
-  return data ? <Replay date={date} data={data} training={date.startsWith('2023')} /> : <p role="status">Loading stints and comparing lap times…</p>
+  return data ? <Analysis focus={focus} date={date} data={data} training={date.startsWith('2023')} /> : <p role="status">Loading stints and comparing lap times…</p>
 }

@@ -1,14 +1,12 @@
-import os
 import unittest
 from datetime import datetime, timezone
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
-import requests
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.board import board
-from app.routers import live
+from app.routers import replay
 
 NOW = datetime(2024, 11, 3, 15, 10, tzinfo=timezone.utc)
 KEY = 9636
@@ -42,6 +40,8 @@ class BoardTest(unittest.TestCase):
         leader, second = view["drivers"][:2]
         self.assertEqual(leader["compound"], "MEDIUM")
         self.assertEqual(leader["age"], 9)
+        self.assertEqual(max(leader["times"]), 9)
+        self.assertEqual(leader["progress"], 0)
         self.assertIsNotNone(leader["forecast"])
         self.assertTrue(leader["plan"]["change_required"])
         self.assertEqual(second["position"], 2)
@@ -63,81 +63,37 @@ class BoardTest(unittest.TestCase):
         self.assertIsNone(board(fixture(), NOW.timestamp(), None, 22)["drivers"][0]["plan"])
 
 
-class FeedTest(unittest.TestCase):
+class ReplayTest(unittest.TestCase):
     def setUp(self):
         app = FastAPI()
-        app.include_router(live.router)
+        app.include_router(replay.router)
         self.client = TestClient(app)
-        for name, value in [("_cached", None), ("_access", None), ("_until", 0), ("_expiry", 0)]:
-            self.enterContext(patch.object(live, name, value))
-        self.enterContext(patch.dict(os.environ, {}, clear=True))
 
-    def test_unconfigured(self):
-        self.assertEqual(self.client.get("/live").json()["status"], "unconfigured")
-
-    @patch("app.routers.live.requests.post")
-    def test_token_reuse_and_renewal(self, post):
-        os.environ.update(OPENF1_USERNAME="example", OPENF1_PASSWORD="test-only")
-        post.return_value.json.side_effect = [
-            dict(access_token="first", expires_in=3600),
-            dict(access_token="second", expires_in=3600),
-        ]
-        self.assertEqual(live.bearer(), "first")
-        self.assertEqual(live.bearer(), "first")
-        live._expiry = 0
-        self.assertEqual(live.bearer(), "second")
-        self.assertEqual(post.call_count, 2)
-
-    @patch("app.routers.live.requests.get")
-    def test_authenticated_poll(self, get):
-        os.environ["OPENF1_TOKEN"] = "test-only"
-        data = fixture()
-        data["sessions"] = [dict(date_start=at(0), date_end=at(59), session_key=KEY,
-                                 circuit_short_name="Interlagos")]
-
-        def reply(url, **kwargs):
-            self.assertEqual(kwargs["headers"]["Authorization"], "Bearer test-only")
-            response = Mock()
-            response.json.return_value = data[url.split("/")[-1]]
-            return response
-
-        get.side_effect = reply
-        snapshot = live.poll(NOW)
-        self.assertEqual(snapshot["status"], "live")
-        self.assertNotIn("test-only", str(snapshot))
-        data["sessions"] = []
-        self.assertEqual(live.poll(NOW)["status"], "idle")
-
-    @patch("app.routers.live.poll")
-    def test_refresh_and_cache(self, poll):
-        poll.return_value = dict(status="live", data=fixture(), cutoff=NOW.timestamp(),
-                                 key=KEY, circuit="Interlagos")
-        self.assertEqual(self.client.get("/live?finish=60").json()["lap"], 9)
-        self.assertEqual(self.client.get("/live?loss=12").json()["loss"], 12)
-        self.assertEqual(poll.call_count, 1)
-        live._until = 0
-        poll.return_value["cutoff"] += 60
-        self.assertEqual(self.client.get("/live").json()["lap"], 10)
-        self.assertEqual(poll.call_count, 2)
-
-    @patch("app.routers.live.poll")
-    def test_auth_and_rate_errors(self, poll):
-        for code in (401, 403, 429):
-            live._until = 0
-            poll.side_effect = requests.HTTPError("private", response=Mock(status_code=code))
-            response = self.client.get("/live")
-            self.assertEqual(response.json()["status"], "offline")
-            self.assertNotIn("private", response.text)
-
-    @patch("app.routers.live.archive")
-    @patch("app.routers.live.sessions")
+    @patch("app.routers.replay.archive")
+    @patch("app.routers.replay.sessions")
     def test_replay_route(self, sessions, archive):
         sessions.return_value = [dict(date_start=at(0), session_key=KEY, circuit_short_name="Interlagos")]
         data = fixture()
         for stint in data["stints"]:
             stint["lap_end"] = 12
         archive.return_value = data
-        response = self.client.get("/live/replay/2024-11-03?lap=6").json()
+        response = self.client.get("/replay/2024-11-03?lap=6").json()
         self.assertEqual(response["status"], "replay")
         self.assertEqual(response["lap"], 6)
         self.assertEqual(response["finish"], 12)
+
+    def test_removed_feed(self):
+        self.assertEqual(self.client.get("/live").status_code, 404)
+
+    @patch("app.routers.replay.fetch")
+    @patch("app.routers.replay.race_data")
+    def test_circuit(self, race_data, fetch):
+        self.addCleanup(replay.geometry.cache_clear)
+        race_data.return_value = ([], [], [dict(date_start=at(2), lap_number=2, driver_number=1,
+                                                lap_duration=100, duration_sector_1=20,
+                                                duration_sector_2=50, duration_sector_3=30)])
+        fetch.return_value = [dict(date=f"2024-11-03T15:{2+i//60:02}:{i%60:02}+00:00",
+                                   x=i, y=5) for i in range(100)]
+        trace = replay.geometry(KEY)
+        self.assertEqual(trace["sectors"], [0.2, 0.7])
+        self.assertEqual(trace["points"][-1], [0.99, 99, -5])

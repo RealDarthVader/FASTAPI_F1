@@ -1,8 +1,8 @@
-# 🏎️ FastF1 Live Dashboard
+# 🏎️ Apex · Race telemetry
 
 A full-stack Formula 1 dashboard built with **FastAPI, FastF1, SQLite, SQLAlchemy, and React (Vite)**. The project combines F1 race data and telemetry with a web-based dashboard, backed by a REST API and deployed on Render.
 
-## 🌐 Live Demo
+## 🌐 Hosted demo
 
 | Service | Link |
 |---|---|
@@ -215,20 +215,6 @@ https://fastapi-f1-lz8j.onrender.com/
 
 https://fastapi-f1-lz8j.onrender.com/docs
 
-## 🔮 Future Improvements
-
-- Live race timing and telemetry updates
-- Driver-vs-driver comparison
-- Lap-time and sector analysis
-- Circuit maps and track visualization
-- Tire strategy visualization
-- Pit-stop analysis
-- Championship points graphs
-- WebSocket-based live updates
-- User authentication
-- PostgreSQL for production-scale persistence
-- More advanced telemetry charts and analytics
-
 ## 📄 License
 
 This project is open-source. A license file can be added to the repository if you intend to distribute the project formally.
@@ -393,45 +379,30 @@ not simulated. Missing results, retirements and lapped runs can still show
 time gaps through the end of the driver's recorded distance. The estimated
 position is a scenario comparison, not a predicted classification.
 
-## Live race strategy dashboard
+## Replay dashboard
 
-Open [Live Strategy](http://localhost:5173/#live). Choose **Race replay** for
-public historical data. Select a completed race in the chosen season, click
-a driver's code and press Play or move the lap slider. The replay starts at
-lap 10 by default and samples each lap 45 seconds after the first recorded
-finish of that lap. Older positions and timing can differ from the final
-classification. Archived data never substitutes for a live feed.
+Open [Race replay](http://localhost:5173/#replay). The default is São Paulo
+2024, lap 18. Choose the season and event using the header controls.
+Historical replays cover completed races from 2023 onwards using public
+OpenF1 data. No subscription or account is required.
 
-### Real-time access
+Select a driver in the timing tower or on the sector map. Play, pause,
+step through laps or scrub the timeline. At 1× playback advances one lap
+every three seconds plus retrieval time. The chart compares up to 15
+recent laps with the leader, or the highest placed active rival when the
+leader is selected. Open strategy carries the driver and their last
+completed lap into the pit and simulation tools.
 
-[OpenF1](https://openf1.org/docs/) requires a subscription for real-time
-data. Configure the following environment variables in the FastAPI process
-or hosting secret manager and restart the backend. See the
-[OpenF1 authentication guide](https://openf1.org/auth.html).
+Each snapshot is taken 45 seconds after the first recorded completion of
+the requested lap. The circuit trace and sector divisions use one fast
+lap of archived location data. Car markers estimate progress using elapsed
+time since the last completed lap and that driver's previous lap duration.
+Markers can overlap and are hidden during a red flag or at the finish.
+The timing tower remains available if a circuit trace cannot be loaded.
 
-- Set both `OPENF1_USERNAME` and `OPENF1_PASSWORD` for server-side token
-  acquisition and renewal.
-- Alternatively supply `OPENF1_TOKEN` for a temporary bearer token. It takes
-  precedence and must be replaced when it expires.
+- `GET /replay/2024-11-03?lap=18&loss=22` returns the timing board.
+- `GET /replay/2024-11-03/circuit` returns the circuit path.
+- Run `python -m unittest test_replay` inside Backend for offline checks.
 
-Never add these credentials to Vite variables, source code or URL parameters.
-The dashboard endpoint itself has no user login. Keep the service private
-or restrict access before enabling a paid feed on a public host.
-
-The live feed follows the current Grand Prix independently of the season
-selector. Enter the planned race distance for pit advice and adjust the
-default 22-second loss as needed. Each browser polls 15 seconds after a
-race update, or after one minute when idle or disconnected. A short cache
-shares upstream snapshots across viewers in each API worker. Network and
-provider delays add latency. This is a polling dashboard.
-
-The table shows positions, leader gaps, last completed laps and tyre ages.
-The selected car uses the existing five-lap forecast and pit optimiser.
-Pit advice is suspended without a green track indication or recent timing.
-After four minutes without a completed lap, a car is marked delayed.
-Full wets and changing track conditions retain the existing model limits.
-
-- `GET /live?finish=69&loss=22` returns the current board or feed status.
-- `GET /live/replay/2024-11-03?lap=10&loss=22` returns an archived snapshot.
-- Run `python -m unittest test_live` from Backend to test with simulated
-  provider responses without a paid account.
+Install frontend dependencies with `npm ci` to include the bundled fonts.
+Deploy the frontend and API together because the replay routes have moved.

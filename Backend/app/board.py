@@ -50,6 +50,7 @@ def board(data, cutoff, finish, loss, replay_lap=None):
     gaps = {r["driver_number"]: r.get("gap_to_leader") for r in available("intervals")}
     messages = available("race_control")
     state = track_state(messages)
+    times = defaultdict(dict)
     completed = []
     latest = {}
     for row in data["laps"]:
@@ -59,6 +60,7 @@ def board(data, cutoff, finish, loss, replay_lap=None):
             continue
         completed.append(row)
         car = row["driver_number"]
+        times[car][n] = row["lap_duration"]
         if car not in latest or n > latest[car]["lap_number"]:
             latest[car] = row
 
@@ -100,7 +102,12 @@ def board(data, cutoff, finish, loss, replay_lap=None):
                 plan = optimise(history, n, finish, loss)
         else:
             prediction = None
-        drivers.append(dict(number=car, code=driver.get("name_acronym"), name=driver.get("full_name"),
+        progress = None
+        if last and not delayed and state not in ("Red flag", "Finished"):
+            progress = min(0.999, max(0, (cutoff - lap_end(last)) / last["lap_duration"]))
+        drivers.append(dict(color=driver.get("team_colour"), progress=progress,
+                            sectors=[last.get(f"duration_sector_{i}") for i in (1, 2, 3)] if last else [],
+                            times=times[car], number=car, code=driver.get("name_acronym"), name=driver.get("full_name"),
                             team=driver.get("team_name"), position=positions.get(car), gap=gaps.get(car),
                             lap=n, last_time=last["lap_duration"] if last else None,
                             compound=tyre.get("compound"), age=tyre["age"] + 1 if tyre.get("age") is not None else None,
