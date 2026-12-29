@@ -60,3 +60,10 @@ export async function simulateRace(date, scenario, signal) {
   if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Check your stop laps and tyre choices.')
   return data
 }
+
+export async function getBoard(path, signal) {
+  const response = await fetch(API_BASE_URL + path, { signal, cache: 'no-store' })
+  const data = await response.json()
+  if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Timing unavailable.')
+  return data
+}

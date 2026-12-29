@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import './App.css';
 import Strategy from './Strategy';
+import Live from './Live';
 import { getSchedule, getDriverResults, getFavorites, addFavorite, deleteFavorite } from './api';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState(location.hash === '#strategy' ? 'strategy' : 'races');
+  const [activeTab, setActiveTab] = useState(location.hash === '#live' ? 'live' : location.hash === '#strategy' ? 'strategy' : 'races');
   const [selectedYear, setSelectedYear] = useState(2024);
   const [schedule, setSchedule] = useState([]);
   const [drivers, setDrivers] = useState([]);
@@ -19,6 +20,10 @@ export default function App() {
   const strategyDate = eligible.find(r => r.EventDate.startsWith(raceDate))?.EventDate.slice(0, 10)
     || eligible[0]?.EventDate.slice(0, 10);
   const currentYear = new Date().getFullYear();
+  useEffect(() => {
+    const hash = ['live', 'strategy'].includes(activeTab) ? '#' + activeTab : '';
+    history.replaceState(history.state, '', location.pathname + location.search + hash);
+  }, [activeTab]);
   const availableYears = Array.from(
     { length: currentYear - 1950 + 1 },
     (_, i) => currentYear - i
@@ -143,6 +148,8 @@ export default function App() {
         >
           Race Results ({selectedGp})
         </button>
+        <button className={`tab-btn ${activeTab === 'live' ? 'active' : ''}`}
+          onClick={() => setActiveTab('live')}>Live Strategy</button>
         <button className={`tab-btn ${activeTab === 'strategy' ? 'active' : ''}`}
           onClick={() => setActiveTab('strategy')}>Tyre Strategy</button>
         <button
@@ -156,6 +163,7 @@ export default function App() {
       {loading && <p>Loading data from FastAPI backend...</p>}
 
       {scheduleError && <p role="alert">Calendar unavailable. Refresh to try again.</p>}
+      {activeTab === 'live' && <Live races={eligible} date={strategyDate} setDate={setRaceDate} />}
       {activeTab === 'strategy' && strategyDate && (
         <div className="strategy-view">
           <select aria-label="Grand Prix" value={strategyDate} onChange={e => setRaceDate(e.target.value)}>

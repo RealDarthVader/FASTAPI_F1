@@ -392,3 +392,46 @@ overtaking, penalties from hypothetical moves and field compression are
 not simulated. Missing results, retirements and lapped runs can still show
 time gaps through the end of the driver's recorded distance. The estimated
 position is a scenario comparison, not a predicted classification.
+
+## Live race strategy dashboard
+
+Open [Live Strategy](http://localhost:5173/#live). Choose **Race replay** for
+public historical data. Select a completed race in the chosen season, click
+a driver's code and press Play or move the lap slider. The replay starts at
+lap 10 by default and samples each lap 45 seconds after the first recorded
+finish of that lap. Older positions and timing can differ from the final
+classification. Archived data never substitutes for a live feed.
+
+### Real-time access
+
+[OpenF1](https://openf1.org/docs/) requires a subscription for real-time
+data. Configure the following environment variables in the FastAPI process
+or hosting secret manager and restart the backend. See the
+[OpenF1 authentication guide](https://openf1.org/auth.html).
+
+- Set both `OPENF1_USERNAME` and `OPENF1_PASSWORD` for server-side token
+  acquisition and renewal.
+- Alternatively supply `OPENF1_TOKEN` for a temporary bearer token. It takes
+  precedence and must be replaced when it expires.
+
+Never add these credentials to Vite variables, source code or URL parameters.
+The dashboard endpoint itself has no user login. Keep the service private
+or restrict access before enabling a paid feed on a public host.
+
+The live feed follows the current Grand Prix independently of the season
+selector. Enter the planned race distance for pit advice and adjust the
+default 22-second loss as needed. Each browser polls 15 seconds after a
+race update, or after one minute when idle or disconnected. A short cache
+shares upstream snapshots across viewers in each API worker. Network and
+provider delays add latency. This is a polling dashboard.
+
+The table shows positions, leader gaps, last completed laps and tyre ages.
+The selected car uses the existing five-lap forecast and pit optimiser.
+Pit advice is suspended without a green track indication or recent timing.
+After four minutes without a completed lap, a car is marked delayed.
+Full wets and changing track conditions retain the existing model limits.
+
+- `GET /live?finish=69&loss=22` returns the current board or feed status.
+- `GET /live/replay/2024-11-03?lap=10&loss=22` returns an archived snapshot.
+- Run `python -m unittest test_live` from Backend to test with simulated
+  provider responses without a paid account.
