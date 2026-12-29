@@ -289,3 +289,28 @@ To reproduce, install the backend requirements and run
 `python train_degradation.py` from Backend. It downloads OpenF1 data into
 the ignored local cache, trains and writes the booster and metrics.
 Restart the API after retraining. Run `python -m unittest` for offline tests.
+
+## Weather-aware predictions
+
+The replay uses the latest complete OpenF1 reading at or before each car's
+lap finish, with a three-minute freshness limit. Rainfall is a binary flag.
+The ten-minute percentage is the share of readings reporting rain, not a
+rain probability or measurement of standing water. Compound comparisons
+require matching rain status and weight differences in track temperature,
+humidity and recent rain. Missing weather falls back to timing alone.
+
+The second XGBoost model adds the rain flag, recent rain fraction, track
+temperature (°C) and humidity (%). It learned splits on recent rain,
+temperature and humidity. The instantaneous flag only affected the
+compound filter directly. Tree depth was selected by four-fold validation
+grouped by race within 2023. The training command above builds both models.
+
+Across 15,097 supported 2024 windows, the weather model had mean absolute
+error of 0.3999 s/lap versus 0.3967 for timing alone. Across the 747 windows
+with rain reported, the figures were 0.4657 and 0.4503 respectively.
+The weather forecast remains experimental. Only 198 training examples
+used intermediates. See [weather evaluation](Backend/app/weather_degradation.json).
+
+The strategy endpoint adds per-lap `weather`, a `weather_aware` flag inside
+each forecast, a `timing_only` comparison when both models run, and
+`weather_validation` for the dashboard. Refresh to retry missing weather.

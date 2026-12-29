@@ -38,7 +38,7 @@ if __name__ == "__main__":
         for race in races(year):
             print(race["date_start"], race["session_key"], flush=True)
             try:
-                for resource in ("stints", "laps"):
+                for resource in ("stints", "laps", "weather"):
                     cached(resource, session_key=race["session_key"])
             except RuntimeError as exc:
                 print(exc)

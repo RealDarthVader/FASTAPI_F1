@@ -6,7 +6,8 @@ from statistics import median
 
 import requests
 from fastapi import APIRouter, HTTPException
-from app.degradation import forecasts, validation
+from app.degradation import forecasts, validation, WEATHER_MODEL
+from app.weather import conditions, distance as weather_distance
 
 router = APIRouter(prefix="/strategy", tags=["Tyre strategy"])
 COMPOUNDS = {"SOFT", "MEDIUM", "HARD", "INTERMEDIATE", "WET"}
@@ -52,11 +53,12 @@ def training_rows(laps, sets):
     return rows
 
 
-def predict(rows, driver, lap, age):
+def predict(rows, driver, lap, age, weather=None):
     """Distance-weighted nearest-neighbour regression in lap and tyre age."""
     estimates = []
     if age is None:
         return estimates
+    current = (weather or {}).get((driver, lap))
     for compound, samples in rows.items():
         nearby = []
         for number, life, car, delta in samples:
@@ -65,6 +67,12 @@ def predict(rows, driver, lap, age):
             if car == driver and number == lap:
                 continue
             distance = (number - lap) ** 2 + ((life - age) / 2) ** 2
+            if current:
+                sample = weather.get((car, number))
+                penalty = weather_distance(current, sample) if sample else None
+                if penalty is None:
+                    continue
+                distance += penalty
             # Prefer evidence from this car when available.
             distance += 4 if car != driver else 0
             nearby.append((distance, car, delta))
@@ -93,7 +101,8 @@ def closest_alternative(driver, field, pace):
     return min(candidates)[1] if candidates else None
 
 
-def analyze(drivers, stints, laps):
+def analyze(drivers, stints, laps, observations=()):
+    weather = conditions(laps, observations)
     sets = {}
     runs = defaultdict(list)
     for stint in sorted(stints, key=lambda s: s.get("lap_start") or 0):
@@ -109,7 +118,7 @@ def analyze(drivers, stints, laps):
             sets[car, lap] = compound, age, lap == end
 
     rows = training_rows(laps, sets)
-    projections = forecasts(stints, laps)
+    projections = forecasts(stints, laps, weather)
     distance = max((n for _, n in sets), default=0)
     result = []
     for driver in drivers:
@@ -119,7 +128,8 @@ def analyze(drivers, stints, laps):
         replay = [
             dict(lap=lap, compound=compound, age=age,
                  degradation=projections.get((car, lap)) if lap + 5 <= distance else None,
-                 estimates=predict(rows, car, lap, age))
+                 weather=weather.get((car, lap)),
+                 estimates=predict(rows, car, lap, age, weather))
             for (number, lap), (compound, age, _) in sets.items() if number == car
         ]
         result.append(dict(number=car, name=driver["full_name"], team=driver["team_name"],
@@ -137,8 +147,23 @@ def analyze(drivers, stints, laps):
 
 @lru_cache(maxsize=12)
 def race_data(key):
-    return analyze(*(fetch(resource, session_key=key)
-                     for resource in ("drivers", "stints", "laps")))
+    return tuple(fetch(resource, session_key=key) for resource in ("drivers", "stints", "laps"))
+
+
+class WeatherUnavailable(Exception):
+    """Allow timing-only replay and retry weather on the next request."""
+
+
+@lru_cache(maxsize=12)
+def weather_replay(key):
+    data = race_data(key)
+    try:
+        observations = fetch("weather", session_key=key)
+    except (requests.RequestException, ValueError) as exc:
+        raise WeatherUnavailable from exc
+    if not isinstance(observations, list) or not observations:
+        raise WeatherUnavailable
+    return analyze(*data, observations)
 
 
 @router.get("/{race_date}")
@@ -148,8 +173,13 @@ def strategy(race_date: date):
     try:
         for race in sessions(race_date.year):
             if race["date_start"][:10] == race_date.isoformat() and not race.get("is_cancelled"):
-                return dict(circuit=race["circuit_short_name"], drivers=race_data(race["session_key"]),
-                            validation=validation())
+                key = race["session_key"]
+                try:
+                    drivers = weather_replay(key)
+                except WeatherUnavailable:
+                    drivers = analyze(*race_data(key))
+                return dict(circuit=race["circuit_short_name"], drivers=drivers,
+                            validation=validation(), weather_validation=validation(WEATHER_MODEL))
     except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
         raise HTTPException(503, "OpenF1 timing is unavailable. Try again shortly.") from exc
     raise HTTPException(404, "No race timing found on this date.")

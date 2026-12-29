@@ -8,15 +8,18 @@ from statistics import median
 import numpy as np
 import xgboost as xgb
 
+from app.weather import FEATURES as WEATHER
+
 MODEL = Path(__file__).with_name("degradation.ubj")
+WEATHER_MODEL = MODEL.with_name("weather_degradation.ubj")
 COMPOUNDS = ("SOFT", "MEDIUM", "HARD", "INTERMEDIATE", "WET")
 FEATURES = ["age", "lap", "stint_laps", "field_seconds", "recent_gap",
             "stint_gap", "recent_vs_stint", "trend", "spread", *COMPOUNDS]
 
 
-@lru_cache(maxsize=1)
-def validation():
-    return json.loads(MODEL.with_suffix(".json").read_text())["compounds"]
+@lru_cache(maxsize=2)
+def validation(path=MODEL):
+    return json.loads(path.with_suffix(".json").read_text())["compounds"]
 
 
 def windows(stints, laps):
@@ -59,26 +62,41 @@ def windows(stints, laps):
             yield (car, n), values, target
 
 
-@lru_cache(maxsize=1)
-def load_model():
+@lru_cache(maxsize=2)
+def load_model(path=MODEL):
     booster = xgb.Booster(params={"nthread": 1})
-    booster.load_model(MODEL)
-    if booster.feature_names != FEATURES:
+    booster.load_model(path)
+    if booster.feature_names != (FEATURES + WEATHER if path == WEATHER_MODEL else FEATURES):
         raise ValueError("Incompatible degradation model")
     return booster
 
 
-def forecasts(stints, laps):
+def forecasts(stints, laps, weather=None):
+    weather = weather or {}
     examples = list(windows(stints, laps))
-    if not examples:
-        return {}
-    matrix = np.asarray([values for _, values, _ in examples], dtype=np.float32)
-    model = load_model()
-    predictions = model.inplace_predict(matrix)
-    supported = model.attr("supported").split(",")
-    return {
-        key: {"predicted": round(float(prediction), 3),
-              "observed": None if target is None else round(target, 3)}
-        for (key, values, target), prediction in zip(examples, predictions)
-        if any(values[FEATURES.index(c)] for c in supported)
-    }
+    results = {}
+    for path in (WEATHER_MODEL, MODEL):
+        if path == WEATHER_MODEL and not weather:
+            continue
+        model = load_model(path)
+        supported = model.attr("supported").split(",")
+        batch = []
+        for key, values, target in examples:
+            if not any(values[FEATURES.index(c)] for c in supported):
+                continue
+            if path == WEATHER_MODEL:
+                if key not in weather:
+                    continue
+                values = values + [weather[key][f] for f in WEATHER]
+            batch.append((key, values, target))
+        if not batch:
+            continue
+        matrix = np.asarray([values for _, values, _ in batch], dtype=np.float32)
+        for (key, _, target), prediction in zip(batch, model.inplace_predict(matrix)):
+            if key in results:
+                results[key]["timing_only"] = round(float(prediction), 3)
+                continue
+            results[key] = dict(predicted=round(float(prediction), 3),
+                                weather_aware=path == WEATHER_MODEL,
+                                observed=None if target is None else round(target, 3))
+    return results

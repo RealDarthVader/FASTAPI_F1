@@ -149,3 +149,13 @@ th {
 .delta-track { position: relative; background: #29364b; height: 10px; border-radius: 3px; }
 .delta-track::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: #94a3b8; }
 .delta-track span { position: absolute; height: 100%; }
+.conditions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: .8rem;
+  margin: .6rem 0;
+  color: #b4c4d8;
+  font-size: .8rem;
+}
+.conditions div { padding: .6rem .8rem; border-left: 2px solid #53baff; background: #172236; }
+.conditions strong { display: block; font-size: 1.05rem; color: #f1f5f9; }

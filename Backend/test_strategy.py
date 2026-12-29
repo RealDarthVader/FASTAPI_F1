@@ -30,7 +30,8 @@ class StrategyTest(unittest.TestCase):
                   lap_start=start, lap_end=end) for i in cars
              for start, end in [(1, 32 if i == 1 else 28), (33 if i == 1 else 29, 69)]],
             [dict(driver_number=i, lap_number=n, lap_duration=90 + i / 10)
-             for i in cars for n in range(1, 70)]
+             for i in cars for n in range(1, 70)],
+            []
         ]
         driver = strategy(date(2024, 11, 3))["drivers"][0]
         self.assertEqual(len(driver["stints"]), 2)

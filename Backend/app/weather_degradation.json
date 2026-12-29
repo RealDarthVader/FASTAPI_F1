@@ -1,0 +1,117 @@
+{
+  "xgboost": "3.5.0",
+  "train_2023": [
+    7953,
+    7779,
+    7787,
+    9070,
+    9078,
+    9094,
+    9102,
+    9110,
+    9118,
+    9126,
+    9133,
+    9141,
+    9149,
+    9157,
+    9165,
+    9173,
+    9221,
+    9213,
+    9181,
+    9205,
+    9189,
+    9197
+  ],
+  "test_2024": [
+    9472,
+    9480,
+    9488,
+    9496,
+    9673,
+    9507,
+    9515,
+    9523,
+    9531,
+    9539,
+    9550,
+    9558,
+    9566,
+    9574,
+    9582,
+    9590,
+    9598,
+    9606,
+    9617,
+    9625,
+    9636,
+    9644,
+    9655,
+    9662
+  ],
+  "training_windows": 13190,
+  "overall": {
+    "windows": 15097,
+    "mae_seconds": 0.3999,
+    "unchanged_mae_seconds": 0.4564,
+    "phase2_mae_seconds": 0.3967
+  },
+  "compounds": {
+    "SOFT": {
+      "training_windows": 1454,
+      "windows": 627,
+      "mae_seconds": 0.4324,
+      "unchanged_mae_seconds": 0.4746,
+      "phase2_mae_seconds": 0.4312
+    },
+    "MEDIUM": {
+      "training_windows": 4154,
+      "windows": 4587,
+      "mae_seconds": 0.3824,
+      "unchanged_mae_seconds": 0.4282,
+      "phase2_mae_seconds": 0.3801
+    },
+    "HARD": {
+      "training_windows": 7378,
+      "windows": 8797,
+      "mae_seconds": 0.4042,
+      "unchanged_mae_seconds": 0.4637,
+      "phase2_mae_seconds": 0.4013
+    },
+    "INTERMEDIATE": {
+      "training_windows": 198,
+      "windows": 1086,
+      "mae_seconds": 0.4199,
+      "unchanged_mae_seconds": 0.5052,
+      "phase2_mae_seconds": 0.4101
+    },
+    "WET": {
+      "training_windows": 6
+    }
+  },
+  "depth_cv_mae_2023": {
+    "2": 0.36857,
+    "3": 0.36668,
+    "4": 0.3668
+  },
+  "selected_depth": 3,
+  "rain": {
+    "windows": 747,
+    "mae_seconds": 0.4657,
+    "unchanged_mae_seconds": 0.5361,
+    "phase2_mae_seconds": 0.4503
+  },
+  "no_rain": {
+    "windows": 14350,
+    "mae_seconds": 0.3964,
+    "unchanged_mae_seconds": 0.4522,
+    "phase2_mae_seconds": 0.3939
+  },
+  "weather_splits": {
+    "rainfall": 0,
+    "track_temperature": 12,
+    "humidity": 43,
+    "rain_fraction_10m": 5
+  }
+}
