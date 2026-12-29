@@ -6,6 +6,7 @@ import requests
 from fastapi import APIRouter, HTTPException, Query
 
 from app.board import board, replay_clock
+from app.telemetry import lap_trace
 from app.routers.strategy import fetch, race_data, sessions
 from app.weather import timestamp
 
@@ -76,3 +77,29 @@ def replay(race_date: date, lap: int = Query(10, ge=2, le=150),
                     **board(data, cutoff, finish, loss, lap))
     except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
         raise HTTPException(503, "Archive unavailable. Retry shortly or select another race.") from exc
+
+
+@lru_cache(maxsize=24)
+def sample_block(key, driver, block):
+    # Group consecutive laps to avoid upstream calls on every playback tick.
+    laps = [r for r in race_data(key)[2] if r["driver_number"] == driver
+            and r.get("lap_number") and r["lap_number"] // 10 == block
+            and r.get("date_start") and 0 < (r.get("lap_duration") or 0) < 300]
+    start = min(timestamp(r["date_start"]) for r in laps) - 1
+    end = max(timestamp(r["date_start"]) + r["lap_duration"] for r in laps) + 1
+    return fetch("car_data", **{"session_key": key, "driver_number": driver,
+                                "date>": datetime.fromtimestamp(start, timezone.utc).isoformat(),
+                                "date<": datetime.fromtimestamp(end, timezone.utc).isoformat()})
+
+
+@router.get("/{race_date}/telemetry")
+def telemetry(race_date: date, driver: int = Query(gt=0), lap: int = Query(ge=2, le=150)):
+    try:
+        key = race_for(race_date)["session_key"]
+        point = next((r for r in race_data(key)[2] if r["driver_number"] == driver
+                      and r.get("lap_number") == lap), None)
+        if not point or not point.get("date_start") or not 0 < (point.get("lap_duration") or 0) < 300:
+            raise HTTPException(404, "No timed lap for this driver.")
+        return lap_trace(point, sample_block(key, driver, lap // 10))
+    except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(503, "Car telemetry unavailable for this lap.") from exc

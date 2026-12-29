@@ -5,10 +5,10 @@
   font: 14px/1.5 Inter,Arial,sans-serif;
   --mono:'IBM Plex Mono',Consolas,monospace;
   --display:'Barlow Condensed',Impact,sans-serif;
-  --accent:#d4fc46;
-  --bg:#0b0d10;
-  --card:#14171c;
-  --edge:#2a2e35;
+  --accent:#ff4953;
+  --bg:#12121c;
+  --card:#191923;
+  --edge:#292936;
   --muted:#a1a9b7;
   background:var(--bg);color:#f4f6fa;color-scheme:dark;
   font-variant-numeric:tabular-nums;
@@ -38,5 +38,5 @@ tbody tr:hover{background:#1b1e25}
 .accent,.icon[aria-pressed=true]{color:var(--accent)}
 .icon{background:none;border:0;padding:6px}
 .icon:hover{color:var(--accent)}
-.primary,.play{background:var(--accent);color:#11150a;border:0}
-.primary:hover,.play:hover{background:#e2ff88}
+.primary,.play{background:var(--accent);color:#fff;border:0}
+.primary:hover,.play:hover{background:#ff737b}

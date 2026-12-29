@@ -1,76 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Activity, ArrowUpRight, CircleDot, CloudRain, Droplets, Flag, Gauge, ListOrdered, Map, Pause, Play, Radio, StepBack, StepForward, Sun, Thermometer, Timer } from 'lucide-react'
+import { ArrowUpRight, CircleDot, CloudRain, Droplets, Flag, Gauge, ListOrdered, Pause, Play, Radio, StepBack, StepForward, Sun, Thermometer } from 'lucide-react'
 import { getBoard } from './api'
 import './Replay.css'
+import Comparison from './Comparison'
 
 const tires = { SOFT:'#ff5264', MEDIUM:'#ffcf46', HARD:'#eaeef3', INTERMEDIATE:'#41df96', WET:'#55a7ff' }
-const sectors = ['#ff6379','#a784ff','#50d4fa']
 const team = d => d.color ? '#' + d.color : '#999'
 const clock = seconds => seconds ? Math.floor(seconds/60)+':'+(seconds%60).toFixed(3).padStart(6,'0') : '—'
 const gap = d => d.delayed ? '—' : d.position === 1 ? 'Leader' : typeof d.gap === 'number' ? '+' + d.gap.toFixed(3) : d.gap ?? '—'
-
-function Track({ trace, board, driver, choose }) {
-  if (!trace) return <div className="empty">Drawing circuit…</div>
-  if (!trace.points) return <div className="empty">Circuit trace unavailable</div>
-  const xs = trace.points.map(p=>p[1]), ys = trace.points.map(p=>p[2])
-  const left = Math.min(...xs), top = Math.min(...ys)
-  const w = Math.max(...xs)-left, h = Math.max(...ys)-top
-  const scale = Math.min(452/Math.max(w,h),252/Math.min(w,h))
-  const points = trace.points.map(([,x,y])=>{
-    const dx=(x-left-w/2)*scale, dy=(y-top-h/2)*scale
-    return h>w ? [270-dy,159+dx] : [270+dx,159+dy]
-  })
-  const split = [0,...trace.sectors.map(t=>trace.points.findIndex(p=>p[0]>=t)),points.length]
-  const cars = board.drivers.filter(d=>d.progress!=null).sort((a,b)=>Number(a===driver)-Number(b===driver))
-  return <svg className="circuit" viewBox="0 0 540 318" aria-label="Circuit sectors and estimated car positions" role="img">
-    <polygon points={points.join(' ')} fill="none" stroke="#353c48" strokeWidth="12" strokeLinejoin="round"/>
-    {sectors.map((color,i)=><polyline key={color} stroke={color} fill="none" strokeWidth="4" strokeLinejoin="round"
-      points={[...points,points[0]].slice(split[i],split[i+1]+1).join(' ')}/>)}
-    <g transform={`translate(${points[0].join(' ')})`}>
-      <path stroke="#fff" strokeWidth="2" d="M0 5V-22"/><rect x="1" y="-22" width="16" height="10" fill="white"/>
-      <path d="M1 -22h5v5H1zm5 5h5v5H6zm5-5h5v5h-5z" fill="#101218"/>
-    </g>
-    {cars.map(d=>{
-      const ix=trace.points.findIndex(p=>p[0]>=d.progress)
-      const [x,y]=points[ix<0?0:ix]
-      const selected = driver===d
-      const dy=y<48?34:-34
-      return <g key={d.number} transform={`translate(${x} ${y})`} onClick={()=>choose(d.number)}>
-        <title>{d.code} · P{d.position}</title>
-        {selected && <><circle r="14" fill="#d4fc4633" stroke="#d4fc46"/><path d={`M0 0V${dy}`} stroke="#d4fc46"/>
-          <rect x="-20" y={dy-10} width="40" height="20" fill="#d4fc46" rx="4"/>
-          <text y={dy+4} fontSize="13" textAnchor="middle" fontWeight="850">{d.code}</text></>}
-        <circle r={selected?7:5.5} fill={selected?'#d4fc46':team(d)} stroke="#0a0c0e" strokeWidth="2"/>
-      </g>
-    })}
-  </svg>
-}
-
-function Pace({ driver, board }) {
-  const other=board.drivers.find(d=>d!==driver && !d.delayed)
-  const end=board.lap, start=Math.max(2,end-14)
-  const laps=Array.from({length: Math.max(1,end-start+1)},(_,i)=>i+start)
-  const lines=[driver,other].filter(Boolean)
-  const values=lines.flatMap(d=>laps.map(i=>d.times[i])).filter(Boolean)
-  const low=Math.floor(Math.min(...values)), high=Math.max(low+1,Math.ceil(Math.max(...values)))
-  const x=i=>56+420*i/Math.max(laps.length-1,1)
-  const y=t=>13+124*(high-t)/(high-low)
-  return <article className="panel pace-plot">
-    <div className="panel-head"><h2><Activity/>Lap times</h2><div className="legend">{lines.map((d,i)=>
-      <span key={d.number}><i style={{background:i?'#5fcaff':'var(--accent)'}}/>{d.code}</span>)}</div></div>
-    {values.length ? <svg viewBox="0 0 500 170" aria-label="Recent lap times compared to the leading rival" role="img">
-      {[0,1,2,3].map(i=><g key={i}><path d={`M56 ${13+124*i/3}H476`} stroke="#31363c" strokeDasharray="4 4"/>
-        <text x="3" y={17+124*i/3}>{clock(high-(high-low)*i/3).slice(0,-2)}</text></g>)}
-      {laps.map((lap,i)=>i%Math.ceil(laps.length/8)===0 && <text key={i} textAnchor="middle" x={x(i)} y="158">L{lap}</text>)}
-      {lines.map((d,k)=>{
-        const color=k?'#5fcaff':'#d4fc46'
-        return <g key={d.number}><path d={laps.map((n,i)=>d.times[n]?`${i && d.times[n-1]?'L':'M'}${x(i)} ${y(d.times[n])}`:'').join(' ')}
-          stroke={color} fill="none" strokeWidth="2.2" strokeLinejoin="round"/>
-          {laps.map((n,i)=>d.times[n] && <circle key={i} cx={x(i)} cy={y(d.times[n])} r="3" fill={color}><title>{d.code} · Lap {n} · {clock(d.times[n])}</title></circle>)}</g>
-      })}
-    </svg> : <p className="notice">No lap times available.</p>}
-  </article>
-}
 
 function Tower({ board, driver, choose }) {
   const best=Math.min(...board.drivers.flatMap(d=>Object.values(d.times)))
@@ -100,7 +37,7 @@ function Driver({ d, board, analyse, loss, setLoss }) {
         <div><small>Last lap</small><b>{clock(d.last_time)}</b></div>
         <div><small>Personal best</small><b>{clock(Number.isFinite(best) ? best : null)}</b></div>
       </div>
-      <div className="sector-times">{d.sectors.map((s,i)=><div key={i} style={{borderColor:sectors[i]}}><small>S{i+1}</small>{s?.toFixed(3) ?? '—'}</div>)}</div>
+      <div className="sector-times">{d.sectors.map((s,i)=><div key={i} style={{borderColor:team(d)}}><small>S{i+1}</small>{s?.toFixed(3) ?? '—'}</div>)}</div>
     </article>
     <article className="panel pit-mini">
       <div className="panel-head"><h2><CircleDot/>Pit strategy</h2><label title="Assumed pit loss in seconds">Loss <input aria-label="Pit loss in seconds" type="number" min="0" max="60" value={loss} onChange={e=>setLoss(Math.max(0,Math.min(60,Math.round(+e.target.value))))}/> s</label></div>
@@ -124,6 +61,7 @@ function Driver({ d, board, analyse, loss, setLoss }) {
 export default function Replay({date,banner,focus,analyse}) {
   const [lap,setLap]=useState(focus.lap || 18)
   const [number,choose]=useState(focus.driver)
+  const [opponent,compare]=useState(null)
   const [running,play]=useState(false)
   const [speed,setSpeed]=useState(1)
   const [loss,setLoss]=useState(22)
@@ -139,11 +77,12 @@ export default function Replay({date,banner,focus,analyse}) {
         const result=await getBoard(`/replay/${date}?lap=${lap}&loss=${loss}`,c.signal)
         if(c.signal.aborted)return
         setBoard(result);setLap(result.lap);setError('')
+        compare(previous => previous ?? result.drivers.find(r=>r.number!==(focus.driver ?? result.drivers.find(v=>v.code==='VER')?.number))?.number)
         if(result.lap>=result.finish)play(false)
       }catch(e){if(!c.signal.aborted){setError(e.message);play(false)}}
     },120)
     return ()=>{clearTimeout(timer);c.abort()}
-  },[date,lap,loss,retry])
+  },[date,lap,loss,retry,focus.driver])
   const key=board?.key
   useEffect(()=>{
     if(!key)return
@@ -157,6 +96,11 @@ export default function Replay({date,banner,focus,analyse}) {
     return ()=>clearTimeout(timer)
   },[running,ready,board,lap,speed])
   const d=board?.drivers.find(r=>number?r.number===number:r.code==='VER') || board?.drivers[0]
+  const rival=board?.drivers.find(r=>r.number===opponent && r!==d) || board?.drivers.find(r=>r!==d)
+  function primary(n) {
+    if(n===rival?.number)compare(d.number)
+    choose(n)
+  }
   const weather=d?.weather
   const seek=n=>{play(false);setLap(n)}
   const Rain=weather?.rainfall?CloudRain:Sun
@@ -182,18 +126,14 @@ export default function Replay({date,banner,focus,analyse}) {
         <select aria-label="Playback speed" title="1× advances one lap every three seconds" value={speed} onChange={e=>setSpeed(+e.target.value)}>{[.5,1,2,4].map(s=><option key={s} value={s}>{s}×</option>)}</select>
         <span className="flag" style={{color:board.track==='Green'?'#58e7a4':board.track==='Red flag'?'#ff6878':'#ffc85d'}}><Flag fill="currentColor"/>{ready?board.track==='Green'?'Green flag':board.track:'Updating'}</span>
       </div>
-      <div className="workspace">
-        <Tower board={board} driver={d} choose={choose}/>
-        <div className="mid">
-          <article className="panel track"><div className="panel-head"><h2><Map/>{board.circuit}</h2>
-            <div className="legend">{sectors.map((c,i)=><span key={c}><i style={{background:c}}/>S{i+1}</span>)}</div></div>
-            <div className="track-grid"><Track trace={trace} board={board} driver={d} choose={choose}/></div>
-            <div className="track-note"><Timer/> Estimated positions <span>Lap {board.lap} · Replay</span></div>
-          </article>
-          <Pace driver={d} board={board}/>
+      {rival && <Comparison board={board} date={date} trace={trace} drivers={[d,rival]} choose={primary} compare={compare}/>}
+      <details className="more-timing">
+        <summary>Timing tower, pit strategy &amp; race control</summary>
+        <div className="workspace">
+          <Tower board={board} driver={d} choose={primary}/>
+          <Driver d={d} board={board} analyse={analyse} loss={loss} setLoss={setLoss}/>
         </div>
-        <Driver d={d} board={board} analyse={analyse} loss={loss} setLoss={setLoss}/>
-      </div>
+      </details>
     </>}
   </>
 }

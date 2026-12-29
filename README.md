@@ -386,20 +386,24 @@ Open [Race replay](http://localhost:5173/#replay). The default is São Paulo
 Historical replays cover completed races from 2023 onwards using public
 OpenF1 data. No subscription or account is required.
 
-Select a driver in the timing tower or on the sector map. Play, pause,
-step through laps or scrub the timeline. At 1× playback advances one lap
-every three seconds plus retrieval time. The chart compares up to 15
-recent laps with the leader, or the highest placed active rival when the
-leader is selected. Open strategy carries the driver and their last
-completed lap into the pit and simulation tools.
+Select two drivers by clicking their names. Play, pause or step through laps.
+At 1× playback advances one lap every three seconds plus retrieval time.
+The map uses an archived flying lap and colours each sector for the quicker
+driver. The gap beside each lap time compares the two drivers on that lap.
 
-Each snapshot is taken 45 seconds after the first recorded completion of
-the requested lap. The circuit trace and sector divisions use one fast
-lap of archived location data. Car markers estimate progress using elapsed
-time since the last completed lap and that driver's previous lap duration.
-Markers can overlap and are hidden during a red flag or at the finish.
-The timing tower remains available if a circuit trace cannot be loaded.
+The speed overlay and cumulative delta share a normalised distance axis.
+The API integrates speed samples and interpolates each lap at 301 evenly
+spaced points. Intermediate deltas are estimates. The finish delta uses
+the recorded lap durations. Hover over the trace for speed and time gaps.
+A negative delta means the red driver is ahead on that lap. The bars
+report the fraction of sampled time spent braking, at 98% throttle or
+more without braking, or in the remaining partial-throttle/coasting state.
 
+Expand the timing tower for pit advice, race control and the link to
+strategy analysis. The replay samples 45 seconds after the first recorded
+completion of each lap. Incomplete telemetry may prevent a comparison.
+
+- `GET /replay/2024-11-03/telemetry?driver=1&lap=18` returns sampled speeds and elapsed times.
 - `GET /replay/2024-11-03?lap=18&loss=22` returns the timing board.
 - `GET /replay/2024-11-03/circuit` returns the circuit path.
 - Run `python -m unittest test_replay` inside Backend for offline checks.

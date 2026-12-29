@@ -55,9 +55,9 @@
 .simulator [role=alert] { color: #ffcb82; }
 .shell{width:min(1550px,94%);margin:auto}
 main.shell{padding-bottom:50px}
-.mast{background:#111318;border-bottom:1px solid var(--edge)}
+.mast{background:#101019;border-bottom:1px solid var(--edge)}
 .mast .shell,.brand,nav,nav a,.season,.row,.actions,.event-select,.eyebrow{display:flex;align-items:center}
-.mast .shell{gap:clamp(26px,5vw,85px);min-height:70px}
+.mast .shell{gap:clamp(26px,5vw,85px);min-height:56px}
 .brand{font-weight:950;letter-spacing:-1.5px;font-size:25px;font-style:italic;gap:7px;transform:skew(-5deg)}
 .brand img{width:39px}
 nav{align-self:stretch;gap:clamp(14px,2.5vw,40px)}
