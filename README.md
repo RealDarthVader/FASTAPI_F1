@@ -262,3 +262,30 @@ validated forecast accuracy and does not optimise pit timing.
 Run `python -m unittest test_strategy` inside Backend. Vite development uses
 localhost port 8000. Set `VITE_API_BASE_URL` before building to override
 the production Render URL. Deploy the updated backend before the frontend.
+
+## XGBoost tyre degradation forecast
+
+In Tyre Strategy, click **See forecast at lap 4** in the default replay or
+move the slider to a later lap. Each replay entry includes a nullable
+`degradation` with `predicted` and `observed` changes in seconds per lap.
+Positive means losing pace relative to the field. Observations require
+five further usable laps on the same set.
+
+The regression target is the median driver gap to the field on laps
+n+3 through n+5 minus the median gap on n-2 through n. Inputs include
+compound, age, lap, field pace and the driver's recent and stint pace
+through n. Set boundaries, missing laps and large outliers limit coverage.
+This is a proxy for degradation. Traffic, rain, safety cars and changes in
+other drivers' tyres can also affect the target. It cannot isolate wear or
+predict a pit stop. Comparisons overlap and are not independent trials.
+
+The bundled booster trained on 13,190 windows from 2023. On 15,097 supported
+windows in 2024, mean absolute error was 0.397 s/lap versus 0.456 for
+unchanged relative pace. Full wets had only six training windows, below
+the 100-window threshold. See [validation results](Backend/app/degradation.json)
+for compound scores and race IDs.
+
+To reproduce, install the backend requirements and run
+`python train_degradation.py` from Backend. It downloads OpenF1 data into
+the ignored local cache, trains and writes the booster and metrics.
+Restart the API after retraining. Run `python -m unittest` for offline tests.

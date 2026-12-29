@@ -141,3 +141,11 @@ th {
 .pace { padding: .7rem 0; border-bottom: 1px solid #475569; font-variant-numeric: tabular-nums; }
 .pace span { color: #b4c4d8; }
 .alternative { padding: 1rem; margin-bottom: 1.4rem; background: #111827; border-left: 3px solid #53baff; }
+.degradation { background: #111827; padding: 1rem; border-radius: 8px; margin-top: .6rem; }
+.degradation h3 { margin: 0; }
+.degradation p { margin: .65rem 0; font-size: .9rem; color: #cbd5e1; }
+.delta-row { display: grid; grid-template-columns: 5em 1fr 7em; gap: .5rem; align-items: center; font-size: .85rem; }
+.delta-row strong { text-align: right; font-variant-numeric: tabular-nums; }
+.delta-track { position: relative; background: #29364b; height: 10px; border-radius: 3px; }
+.delta-track::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: #94a3b8; }
+.delta-track span { position: absolute; height: 100%; }

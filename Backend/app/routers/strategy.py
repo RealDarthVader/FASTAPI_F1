@@ -6,6 +6,7 @@ from statistics import median
 
 import requests
 from fastapi import APIRouter, HTTPException
+from app.degradation import forecasts, validation
 
 router = APIRouter(prefix="/strategy", tags=["Tyre strategy"])
 COMPOUNDS = {"SOFT", "MEDIUM", "HARD", "INTERMEDIATE", "WET"}
@@ -108,6 +109,8 @@ def analyze(drivers, stints, laps):
             sets[car, lap] = compound, age, lap == end
 
     rows = training_rows(laps, sets)
+    projections = forecasts(stints, laps)
+    distance = max((n for _, n in sets), default=0)
     result = []
     for driver in drivers:
         car = driver["driver_number"]
@@ -115,6 +118,7 @@ def analyze(drivers, stints, laps):
             continue
         replay = [
             dict(lap=lap, compound=compound, age=age,
+                 degradation=projections.get((car, lap)) if lap + 5 <= distance else None,
                  estimates=predict(rows, car, lap, age))
             for (number, lap), (compound, age, _) in sets.items() if number == car
         ]
@@ -144,7 +148,8 @@ def strategy(race_date: date):
     try:
         for race in sessions(race_date.year):
             if race["date_start"][:10] == race_date.isoformat() and not race.get("is_cancelled"):
-                return dict(circuit=race["circuit_short_name"], drivers=race_data(race["session_key"]))
+                return dict(circuit=race["circuit_short_name"], drivers=race_data(race["session_key"]),
+                            validation=validation())
     except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
         raise HTTPException(503, "OpenF1 timing is unavailable. Try again shortly.") from exc
     raise HTTPException(404, "No race timing found on this date.")

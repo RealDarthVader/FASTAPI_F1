@@ -6,7 +6,49 @@ const colors = {
   INTERMEDIATE: '#49dc98', WET: '#53baff', UNKNOWN: '#94a3b8',
 }
 
-function Replay({ data }) {
+function Degradation({ replay, index, setIndex, training, metrics }) {
+  const { lap, degradation } = replay[index]
+  const next = replay.findIndex((row, i) => i > index && row.degradation)
+  const scale = Math.max(.5, Math.abs(degradation?.predicted ?? 0), Math.abs(degradation?.observed ?? 0))
+  return (
+    <section className="degradation" aria-label="Tyre degradation forecast">
+      <div className="strategy-head">
+        <h3>Five-lap tyre degradation</h3>
+        <span className="badge">XGBoost{training && ' · Training race'}</span>
+      </div>
+      {degradation ? <>
+        <p>After lap {lap} · If this set stays on through lap {lap + 5}</p>
+        {['predicted', 'observed'].map(key => {
+          const value = degradation[key]
+          if (value == null) return <small key={key}>No uninterrupted five-lap comparison on this set.</small>
+          const width = Math.abs(value) * 50 / scale
+          return <div className="delta-row" key={key}>
+            <span>{key === 'predicted' ? 'Forecast' : 'Observed'}</span>
+            <div className="delta-track" aria-hidden="true">
+              <span style={{ left: (value < 0 ? 50 - width : 50) + '%', width: width + '%',
+                background: value > 0 ? '#ffb461' : '#49dc98' }} />
+            </div>
+            <strong>{value > 0 ? '+' : ''}{value.toFixed(2)} s/lap</strong>
+          </div>
+        })}
+        <small>Positive values mean slower pace relative to the field. Traffic and weather can
+          also affect pace. Physical tyre wear is not measured.</small>
+        {metrics?.mae_seconds != null && <small>2024 mean absolute error on this compound ·
+          {' '}{metrics.mae_seconds.toFixed(2)} s/lap vs {metrics.unchanged_mae_seconds.toFixed(2)} s/lap
+          assuming unchanged pace ({metrics.windows} comparisons).</small>}
+      </> : <>
+        <p>{metrics?.training_windows < 100
+          ? 'Too few training laps on this compound for a forecast.'
+          : 'No forecast here. The model needs three consecutive usable laps on this set, excludes in and out laps, and needs five laps left in the race.'}</p>
+        {next >= 0 && <button className="tab-btn" onClick={() => setIndex(next)}>
+          See forecast at lap {replay[next].lap} →
+        </button>}
+      </>}
+    </section>
+  )
+}
+
+function Replay({ data, training }) {
   const [number, setNumber] = useState(data.drivers[0].number)
   const [index, setIndex] = useState(0)
   const driver = data.drivers.find(d => d.number === number)
@@ -50,6 +92,8 @@ function Replay({ data }) {
       </div>
       <input type="range" aria-label="Race lap" value={index} min="0" max={replay.length - 1}
         onChange={e => setIndex(Number(e.target.value))} />
+      <Degradation replay={replay} index={index} setIndex={setIndex} training={training}
+        metrics={data.validation?.[compound]} />
       <h3>Estimated pace at the same tyre age</h3>
       {estimates.length > 1 && estimates[0].delta < estimates[1].delta
         ? <p>Quickest estimate on lap {lap} · <strong>{estimates[0].compound}</strong></p>
@@ -81,5 +125,5 @@ export default function Strategy({ date }) {
     setError('')
     setRetry(retry + 1)
   }}>Retry</button></p>
-  return data ? <Replay data={data} /> : <p role="status">Loading stints and comparing lap times…</p>
+  return data ? <Replay data={data} training={date.startsWith('2023')} /> : <p role="status">Loading stints and comparing lap times…</p>
 }
