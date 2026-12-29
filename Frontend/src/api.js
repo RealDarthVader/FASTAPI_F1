@@ -41,3 +41,10 @@ export async function getStrategy(date, signal) {
   if (!response.ok) throw new Error(data.detail || "Unable to load strategy.");
   return data;
 }
+
+export async function getPitPlan(date, params, signal) {
+  const query = new URLSearchParams(params)
+  const res = await fetch(`${API_BASE_URL}/strategy/${date}/pit?${query}`, { signal })
+  if (!res.ok) throw new Error('Pit prediction unavailable. Try again shortly.')
+  return res.json()
+}

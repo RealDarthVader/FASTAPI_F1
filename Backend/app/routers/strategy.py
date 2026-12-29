@@ -5,7 +5,8 @@ from functools import lru_cache
 from statistics import median
 
 import requests
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
+from app.pit import optimise
 from app.degradation import forecasts, validation, WEATHER_MODEL
 from app.weather import conditions, distance as weather_distance
 
@@ -183,3 +184,14 @@ def strategy(race_date: date):
     except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
         raise HTTPException(503, "OpenF1 timing is unavailable. Try again shortly.") from exc
     raise HTTPException(404, "No race timing found on this date.")
+
+
+@router.get("/{race_date}/pit")
+def pit_strategy(race_date: date, driver: int = Query(gt=0), lap: int = Query(gt=0),
+                 loss: float = Query(22, ge=0, le=90), require_two: bool = True):
+    field = strategy(race_date)["drivers"]
+    selected = next((d for d in field if d["number"] == driver), None)
+    if not selected:
+        raise HTTPException(404, "Driver unavailable for this race.")
+    finish = max(point["lap"] for d in field for point in d["replay"])
+    return optimise(selected["replay"], lap, finish, loss, require_two)

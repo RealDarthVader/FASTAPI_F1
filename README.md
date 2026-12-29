@@ -314,3 +314,36 @@ used intermediates. See [weather evaluation](Backend/app/weather_degradation.jso
 The strategy endpoint adds per-lap `weather`, a `weather_aware` flag inside
 each forecast, a `timing_only` comparison when both models run, and
 `weather_validation` for the dashboard. Refresh to retry missing weather.
+
+## Pit strategy simulator
+
+Open Tyre Strategy, select a driver and lap, then adjust the time lost per
+stop. The API example for Verstappen after lap 4 in Bahrain is
+`GET /strategy/2024-03-02/pit?driver=1&lap=4&loss=22&require_two=true`.
+
+The optimiser searches zero, one and two remaining stops through the
+recorded race distance. The first possible stop is at the end of the next
+lap. Dynamic programming reuses the best remaining fresh-tyre plan for
+each distance. Costs combine an adjustable 22-second default loss per stop,
+linear compound and age costs fitted on 2023 field-relative laps, and a
+five-lap correction on the current set from the XGBoost forecast when
+available. Reported gaps are simulated seconds relative to the fastest
+allowed plan. The window covers consecutive first stops within one second
+of the best stopping plan with the same compound sequence.
+
+The optional two-compound constraint applies to slick-only runs. The model
+assumes stable conditions, unlimited fresh sets, and a full-distance finish.
+It does not simulate traffic, failures, red flags, safety cars or drying
+tracks. It compares intermediate sets separately and declines full wets
+and rain-on-slicks transitions. A warning marks extrapolation beyond the
+training ages. Recorded set changes may include changes under suspension.
+
+From Backend run `python train_pit_costs.py` to refit coefficients and
+`python backtest_pit.py` to reproduce the 2024 comparison. Starting on lap 4
+with 22 seconds lost per stop, 109 of 380 comparable first changes fell in
+the window, with a median absolute gap of 12 laps. The comparison excludes
+36 no-stop projections, 2 unavailable plans and 14 missing subsequent sets.
+These are historical agreements, not proof that a plan would save time.
+
+For offline tests install `httpx` alongside the backend dependencies and
+run `python -m unittest`.

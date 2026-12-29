@@ -1,0 +1,26 @@
+{
+  "SOFT": {
+    "offset": -0.09696,
+    "slope": 0.02403,
+    "samples": 2855,
+    "max_age": 48
+  },
+  "MEDIUM": {
+    "offset": 0.05816,
+    "slope": 0.01878,
+    "samples": 7220,
+    "max_age": 52
+  },
+  "HARD": {
+    "offset": 0.0388,
+    "slope": 0.01739,
+    "samples": 10746,
+    "max_age": 66
+  },
+  "INTERMEDIATE": {
+    "offset": -0.0,
+    "slope": 0.00309,
+    "samples": 537,
+    "max_age": 25
+  }
+}

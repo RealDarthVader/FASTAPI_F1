@@ -159,3 +159,14 @@ th {
 }
 .conditions div { padding: .6rem .8rem; border-left: 2px solid #53baff; background: #172236; }
 .conditions strong { display: block; font-size: 1.05rem; color: #f1f5f9; }
+.pit-planner { padding: 1rem; border-radius: 8px; background: #111827; font-size: .88rem; }
+.pit-planner h3 { margin: 0; }
+.pit-planner p { margin: .6rem 0; }
+.pit-summary, .pit-deltas, .pit-loss { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin: .8rem 0; }
+.pit-summary strong { color: #49dc98; font-size: 1.12rem; }
+.pit-window { height: .6rem; background: #334155; position: relative; border-radius: .3rem; }
+.pit-window span { position: absolute; background: #53baff; height: 100%; }
+.pit-window i { position: absolute; top: -4px; bottom: -4px; width: 3px; background: white; }
+.pit-planner input { width: auto; margin: 0 .5rem 0 0; accent-color: #53baff; }
+.pit-loss input { flex: 1; min-width: 80px; }
+.pit-warning { color: #ffcb82; }

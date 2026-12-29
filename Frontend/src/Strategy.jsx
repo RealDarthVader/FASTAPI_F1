@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import PitPlanner from './PitPlanner'
 import { getStrategy } from './api'
 
 const colors = {
@@ -65,7 +66,7 @@ function Degradation({ replay, index, setIndex, training, metrics }) {
   )
 }
 
-function Replay({ data, training }) {
+function Replay({ data, training, date }) {
   const [number, setNumber] = useState(data.drivers[0].number)
   const [index, setIndex] = useState(0)
   const driver = data.drivers.find(d => d.number === number)
@@ -110,6 +111,7 @@ function Replay({ data, training }) {
       <input type="range" aria-label="Race lap" value={index} min="0" max={replay.length - 1}
         onChange={e => setIndex(Number(e.target.value))} />
       <Conditions weather={weather} />
+      <PitPlanner date={date} driver={number} lap={lap} stints={stints} />
       <Degradation replay={replay} index={index} setIndex={setIndex} training={training}
         metrics={(degradation?.weather_aware ? data.weather_validation : data.validation)?.[compound]} />
       <h3>Estimated pace at the same tyre age</h3>
@@ -144,5 +146,5 @@ export default function Strategy({ date }) {
     setError('')
     setRetry(retry + 1)
   }}>Retry</button></p>
-  return data ? <Replay data={data} training={date.startsWith('2023')} /> : <p role="status">Loading stints and comparing lap times…</p>
+  return data ? <Replay date={date} data={data} training={date.startsWith('2023')} /> : <p role="status">Loading stints and comparing lap times…</p>
 }
