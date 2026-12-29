@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import './App.css';
+import Strategy from './Strategy';
 import { getSchedule, getDriverResults, getFavorites, addFavorite, deleteFavorite } from './api';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('races');
+  const [activeTab, setActiveTab] = useState(location.hash === '#strategy' ? 'strategy' : 'races');
   const [selectedYear, setSelectedYear] = useState(2024);
   const [schedule, setSchedule] = useState([]);
   const [drivers, setDrivers] = useState([]);
@@ -11,7 +12,13 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [selectedGp, setSelectedGp] = useState('Monaco');
 
-  const currentYear = 2026;
+  const [raceDate, setRaceDate] = useState('2024-11-03');
+  const [scheduleError, setScheduleError] = useState(false);
+  const today = new Date().toISOString().slice(0, 10);
+  const eligible = schedule.filter(r => selectedYear >= 2023 && r.EventDate.slice(0, 10) < today);
+  const strategyDate = eligible.find(r => r.EventDate.startsWith(raceDate))?.EventDate.slice(0, 10)
+    || eligible[0]?.EventDate.slice(0, 10);
+  const currentYear = new Date().getFullYear();
   const availableYears = Array.from(
     { length: currentYear - 1950 + 1 },
     (_, i) => currentYear - i
@@ -25,14 +32,15 @@ export default function App() {
         setLoading(true);
         const [schedData, favsData] = await Promise.all([
           getSchedule(selectedYear),
-          getFavorites(),
+          getFavorites().catch(() => []),
         ]);
         if (isMounted) {
           setSchedule(schedData || []);
           setFavorites(favsData || []);
         }
       } catch (err) {
-        console.error("Error fetching schedule:", err);
+        if (isMounted) setScheduleError(true);
+        console.error(err);
       } finally {
         if (isMounted) {
           setLoading(false);
@@ -96,7 +104,13 @@ export default function App() {
           <label style={{ fontWeight: 600, color: 'var(--text-muted)' }}>Season:</label>
           <select
             value={selectedYear}
-            onChange={(e) => setSelectedYear(Number(e.target.value))}
+            onChange={(e) => {
+              setSchedule([]);
+              setScheduleError(false);
+              setDrivers([]);
+              setSelectedYear(Number(e.target.value));
+              if (activeTab === 'drivers') setActiveTab('races');
+            }}
             style={{
               backgroundColor: 'var(--card-bg)',
               color: 'var(--text-main)',
@@ -129,6 +143,8 @@ export default function App() {
         >
           Race Results ({selectedGp})
         </button>
+        <button className={`tab-btn ${activeTab === 'strategy' ? 'active' : ''}`}
+          onClick={() => setActiveTab('strategy')}>Tyre Strategy</button>
         <button
           className={`tab-btn ${activeTab === 'favorites' ? 'active' : ''}`}
           onClick={() => setActiveTab('favorites')}
@@ -138,6 +154,20 @@ export default function App() {
       </div>
 
       {loading && <p>Loading data from FastAPI backend...</p>}
+
+      {scheduleError && <p role="alert">Calendar unavailable. Refresh to try again.</p>}
+      {activeTab === 'strategy' && strategyDate && (
+        <div className="strategy-view">
+          <select aria-label="Grand Prix" value={strategyDate} onChange={e => setRaceDate(e.target.value)}>
+            {eligible.map(r => <option key={r.RoundNumber} value={r.EventDate.slice(0, 10)}>
+              R{r.RoundNumber} · {r.EventName}{r.Country === 'Brazil' ? ' (Interlagos)' : ''}
+            </option>)}
+          </select>
+          <Strategy key={strategyDate} date={strategyDate} />
+        </div>
+      )}
+      {activeTab === 'strategy' && !strategyDate && !loading && !scheduleError &&
+        <p>Choose a season with completed races from 2023 onwards.</p>}
 
       {activeTab === 'races' && (
         <div className="grid-cards">
@@ -160,6 +190,11 @@ export default function App() {
               >
                 View Results
               </button>
+              {eligible.includes(race) && <button className="tab-btn strategy-link" onClick={() => {
+                setRaceDate(race.EventDate.slice(0, 10));
+                setActiveTab('strategy');
+                window.scrollTo(0, 0);
+              }}>Tyre Strategy</button>}
             </div>
           ))}
         </div>

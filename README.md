@@ -235,3 +235,30 @@ This project is open-source. A license file can be added to the repository if yo
 
 ---
 
+
+## Tyre strategy replay
+
+Start both development servers as described above and open
+[Tyre Strategy](http://localhost:5173/#strategy). The default example is
+São Paulo 2024, car 1. Choose another completed race from 2023 onwards
+or select a driver and scrub through their laps. Each segment represents
+one recorded set, including changes during race suspensions.
+
+The API route `GET /strategy/2024-11-03` matches the calendar date to a race
+in [OpenF1](https://openf1.org/). It caches the latest 12 requested races in
+memory. The alternative is a real different stint plan covering the same
+distance, selected by median absolute lap time gap over at least 10 shared
+filtered laps.
+
+The experimental nearest-neighbour regression estimates seconds relative
+to each lap's field median. It considers up to 15 samples within three laps
+and six laps of tyre age, favouring the selected car and excluding its
+target lap. Each estimate needs five samples across two cars. Filtering
+removes opening laps, out laps, final laps of sets and large pace outliers.
+Later laps are included, so this is retrospective. Estimates can reflect
+car performance, traffic and changing conditions. The model has no
+validated forecast accuracy and does not optimise pit timing.
+
+Run `python -m unittest test_strategy` inside Backend. Vite development uses
+localhost port 8000. Set `VITE_API_BASE_URL` before building to override
+the production Render URL. Deploy the updated backend before the frontend.

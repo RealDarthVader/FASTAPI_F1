@@ -1,4 +1,4 @@
-const API_BASE_URL = "https://fastapi-f1-lz8j.onrender.com";
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? "http://localhost:8000" : "https://fastapi-f1-lz8j.onrender.com");
 
 export const getSchedule = async (year = 2024) => {
   const res = await fetch(`${API_BASE_URL}/races/${year}`);
@@ -34,3 +34,10 @@ export const deleteFavorite = async (driverCode) => {
   });
   if (!res.ok) throw new Error("Failed to remove favorite");
 };
+
+export async function getStrategy(date, signal) {
+  const response = await fetch(`${API_BASE_URL}/strategy/${date}`, { signal });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.detail || "Unable to load strategy.");
+  return data;
+}

@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.database import engine, Base
-from app.routers import races, drivers, favorites, search
+from app.routers import races, drivers, favorites, search, strategy
 
 # Initialize SQLite tables
 try:
@@ -54,6 +54,7 @@ app.include_router(races.router)
 app.include_router(drivers.router)
 app.include_router(favorites.router)
 app.include_router(search.router)
+app.include_router(strategy.router)
 
 @app.get("/")
 def root():

@@ -15,7 +15,7 @@ def get_schedule(
 ):
    
     try:
-        schedule = fastf1.get_event_schedule(year)
+        schedule = fastf1.get_event_schedule(year, include_testing=False)
         cleaned = schedule[['RoundNumber', 'EventName', 'Country', 'Location', 'EventDate']].dropna(subset=['RoundNumber'])
         cleaned['EventDate'] = cleaned['EventDate'].astype(str)
         
